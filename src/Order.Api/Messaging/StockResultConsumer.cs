@@ -8,8 +8,11 @@ namespace OrderApi.Messaging;
 
 // Stok sonucunu dinler ve siparişi onaylar veya iptal eder.
 public class StockResultConsumer(
-    RabbitMqConnection connection, IServiceScopeFactory scopeFactory, ILogger<StockResultConsumer> logger)
-    : RabbitMqConsumer(connection, logger)
+    RabbitMqConnection connection,
+    RetrySettings retrySettings,
+    IServiceScopeFactory scopeFactory,
+    ILogger<StockResultConsumer> logger)
+    : RabbitMqConsumer(connection, retrySettings, logger)
 {
     protected override string Queue => RabbitMqTopology.StockResultQueue;
 
@@ -33,7 +36,7 @@ public class StockResultConsumer(
                 break;
 
             default:
-                throw new InvalidOperationException($"Unknown message type: {messageType}");
+                throw new PermanentMessageException($"Unknown message type: {messageType}");
         }
     }
 }

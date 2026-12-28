@@ -32,6 +32,7 @@ Dağıtık bir sistemde mesajlaşma ve veri yönetiminin getirdiği zorluklar ve
   - Otomatik test: aynı istek art arda iki kez geldi, stok bir kez düştü ve tek `StockDecreased` mesajı oluştu.
   - Elle: aynı istek **aynı anda** 20 kez gönderildi. Hepsi 200 ve aynı sonucu aldı, stok yalnızca 1 azaldı.
   - 4. adım, sipariş tarafı (elle): onaylanmış siparişe aynı `StockDecreased` üç kez, ardından bir `StockRejected` gönderildi. Durum `Confirmed` kaldı, tek `OrderCompleted` oluştu.
+  - 6. adım, kaybolan cevap (elle): araya koyduğumuz sahte sunucu stoğu düşürtüp Worker'a 500 döndü. Stock.Api iki kez çağrıldı, stok bir kez düştü, sipariş `Confirmed` oldu.
   - 5. adım, bildirim tarafı (elle): aynı istek aynı anda 20 kez gönderildi. Bir e-posta ve bir SMS gitti.
 
 ### 4. Hatalı mesaj sistemi kilitleyebilir
@@ -39,7 +40,10 @@ Dağıtık bir sistemde mesajlaşma ve veri yönetiminin getirdiği zorluklar ve
 - **Sorun:** İşlenemeyen mesaj hemen kuyruğa dönerse sonsuz döngü oluşur. HTTP ve kuyruk tekrarları da birbiriyle çarpılır.
 - **Neden:** Geçici hata ile kalıcı hata aynı şekilde ele alınırsa her ikisi de sürekli denenir.
 - **Çözüm:** Geçici hata beklemeli olarak en fazla iki kez daha deneniyor, sonra `.dead` kuyruğuna gidiyor (3 teslim x 2 istek = en fazla 6 HTTP isteği). Kalıcı hata doğrudan `.dead`'e gidiyor. Yetersiz stok hata sayılmıyor.
-- **Test:** Bekliyor (6. adım).
+- **Test (6. adım, elle):** Sahte bir sunucuyla gelen istekleri saydık.
+  - Sürekli 500 ve 429: tam 6 istek, sonra `.dead`. Sürekli 400: tek istek, doğrudan `.dead`.
+  - Stock.Api kısa süre kapalı kalınca sipariş, elle müdahale olmadan `Confirmed` oldu.
+  - Stock.Api uzun süre kapalı kalınca mesaj `.dead`'e gitti. Servis açılıp mesaj geri taşınınca sipariş `Confirmed` oldu.
 
 ### 5. Bildirimin bir kısmı gidip bir kısmı gitmeyebilir
 

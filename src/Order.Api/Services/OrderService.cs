@@ -53,7 +53,7 @@ public class OrderService(OrderRepository repository, ILogger<OrderService> logg
         var completed = await repository.TryCompleteAsync(orderId, status, cancelReason, cancellationToken);
 
         var order = await repository.GetAsync(orderId, cancellationToken)
-            ?? throw new InvalidOperationException($"Order {orderId} was not found.");
+            ?? throw new PermanentMessageException($"Order {orderId} was not found.");
 
         if (!completed)
         {

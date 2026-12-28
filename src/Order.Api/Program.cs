@@ -19,6 +19,7 @@ builder.Services.AddScoped<OrderRepository>();
 builder.Services.AddScoped<OrderService>();
 
 builder.Services.AddSingleton<RabbitMqConnection>();
+builder.Services.AddSingleton(builder.Configuration.GetRequiredSection("Retry").Get<RetrySettings>()!);
 builder.Services.AddHostedService<OutboxPublisher>();
 builder.Services.AddHostedService<StockResultConsumer>();
 

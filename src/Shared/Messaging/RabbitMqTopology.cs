@@ -16,6 +16,9 @@ public static class RabbitMqTopology
     public const string StockRejectedKey = "stock.rejected";
     public const string OrderCompletedKey = "order.completed";
 
+    // Tekrar denenecek mesajların süresi dolana kadar beklediği kuyruk.
+    public static string RetryQueueOf(string queue) => $"{queue}.retry";
+
     // İşlenemeyen mesajların elle incelenmek üzere bekletildiği kuyruk.
     public static string DeadLetterQueueOf(string queue) => $"{queue}.dead";
 
@@ -35,6 +38,16 @@ public static class RabbitMqTopology
     {
         await channel.QueueDeclareAsync(
             queue, durable: true, exclusive: false, autoDelete: false, cancellationToken: cancellationToken);
+
+        // Bu kuyruğu kimse dinlemez. Mesajın süresi dolunca RabbitMQ onu ana kuyruğa geri gönderir.
+        var returnToMainQueue = new Dictionary<string, object?>
+        {
+            ["x-dead-letter-exchange"] = "",
+            ["x-dead-letter-routing-key"] = queue
+        };
+        await channel.QueueDeclareAsync(
+            RetryQueueOf(queue), durable: true, exclusive: false, autoDelete: false, returnToMainQueue,
+            cancellationToken: cancellationToken);
 
         await channel.QueueDeclareAsync(
             DeadLetterQueueOf(queue), durable: true, exclusive: false, autoDelete: false, cancellationToken: cancellationToken);

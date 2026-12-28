@@ -6,8 +6,11 @@ namespace IntegrationWorker.Consumers;
 
 // OrderCreated mesajını Stock.Api'ye HTTP isteğine çevirir. İş kararı vermez.
 public class StockDecreaseConsumer(
-    RabbitMqConnection connection, IHttpClientFactory httpClientFactory, ILogger<StockDecreaseConsumer> logger)
-    : RabbitMqConsumer(connection, logger)
+    RabbitMqConnection connection,
+    RetrySettings retrySettings,
+    IHttpClientFactory httpClientFactory,
+    ILogger<StockDecreaseConsumer> logger)
+    : RabbitMqConsumer(connection, retrySettings, logger)
 {
     public const string HttpClientName = "StockApi";
 

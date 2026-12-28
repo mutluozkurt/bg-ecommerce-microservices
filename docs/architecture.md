@@ -2,7 +2,7 @@
 
 Sipariş alan, stoğu düşen ve müşteriye bildirim gönderen üç mikroservis. Servisler RabbitMQ ile haberleşir, her birinin kendi PostgreSQL veritabanı vardır.
 
-> **Durum:** Bu doküman hedef tasarımı anlatır. Sipariş, stok ve bildirim akışı baştan sona çalışıyor. Beklemeli tekrar 6. adımda yazılacak; o zamana kadar hatalı mesaj doğrudan `.dead` kuyruğuna gidiyor.
+> **Durum:** Bu dokümandaki akışların tamamı kodlandı ve denendi. Kalan iş: yük testi ve README (7. adım).
 
 ## 1. Genel mimari
 
@@ -187,6 +187,26 @@ Confirm, mesajın işlendiğini göstermez. Kuyruğa yönlendirilemeyen mesaj `m
 | StockDecreased | `stock.decreased` | `order.stock-result` | Order.Api |
 | StockRejected | `stock.rejected` | `order.stock-result` | Order.Api |
 | OrderCompleted | `order.completed` | `notification.send` | Worker |
+
+### Tekrar deneme ve dead-letter akışı
+
+```mermaid
+flowchart LR
+    Main[[stock.decrease]] --> Consumer[Worker mesajı işler]
+    Consumer -->|Başarılı| Ack([ack])
+    Consumer -->|Geçici hata<br/>en fazla 2 kez| Retry[[stock.decrease.retry]]
+    Retry -->|30 sn sonra| Main
+    Consumer -->|Kalıcı hata veya<br/>tekrar hakkı bitti| Dead[[stock.decrease.dead]]
+    Dead -.->|Sorun giderilince<br/>elle geri taşınır| Main
+```
+
+Diğer iki kuyruk (`order.stock-result`, `notification.send`) da aynı şekilde çalışır.
+
+- **Geçici hata:** 5xx, 408, 429, bağlantı hatası, zaman aşımı. Beklenip tekrar denenir.
+- **Kalıcı hata:** 400 gibi cevaplar, bozuk JSON, bilinmeyen mesaj türü. Beklemeden `.dead`'e gider.
+- **Yetersiz stok** hata değildir, bu akışa girmez.
+- Her teslimde HTTP isteği de bir kez tekrarlanır: 3 teslim x 2 istek = **en fazla 6 istek**. Worker çökerse veya mesaj elle geri taşınırsa bu sayı aşılabilir.
+- Bekleme süresi ve tekrar sayısı `appsettings.json` içindeki `Retry` bölümünden gelir.
 
 ## 8. PostgreSQL'i nasıl kullandık
 

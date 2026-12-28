@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using RabbitMQ.Client;
@@ -8,8 +9,11 @@ namespace Shared.Messaging;
 
 // Kuyruk dinleyen sınıfların ortak davranışı: mesajı al, işle, ack ver.
 // Alt sınıflar yalnızca hangi kuyruğu dinlediğini ve mesajla ne yapacağını yazar.
-public abstract class RabbitMqConsumer(RabbitMqConnection connection, ILogger logger) : BackgroundService
+public abstract class RabbitMqConsumer(
+    RabbitMqConnection connection, RetrySettings retrySettings, ILogger logger) : BackgroundService
 {
+    private const string RetryCountHeader = "x-retry-count";
+    private const string ErrorHeader = "x-error";
     private static readonly TimeSpan ReconnectDelay = TimeSpan.FromSeconds(5);
 
     protected abstract string Queue { get; }
@@ -39,7 +43,7 @@ public abstract class RabbitMqConsumer(RabbitMqConnection connection, ILogger lo
 
     private async Task StartConsumingAsync(CancellationToken cancellationToken)
     {
-        // Dead-letter'a aktarırken de RabbitMQ'nun onayını beklemek için confirm açık.
+        // Retry ve dead-letter kuyruğuna aktarırken de RabbitMQ'nun onayını beklemek için confirm açık.
         var channelOptions = new CreateChannelOptions(
             publisherConfirmationsEnabled: true, publisherConfirmationTrackingEnabled: true);
 
@@ -69,28 +73,48 @@ public abstract class RabbitMqConsumer(RabbitMqConnection connection, ILogger lo
             }
             catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
             {
-                logger.LogError(exception, "Mesaj işlenemedi, dead-letter kuyruğuna aktarılıyor: {Queue} {MessageId}",
-                    Queue, properties.MessageId);
-                await MoveToDeadLetterAsync(channel, properties, body, exception.Message, cancellationToken);
+                await MoveToRetryOrDeadLetterAsync(channel, properties, body, exception, cancellationToken);
             }
 
-            // Buraya yalnızca mesaj işlendiyse veya dead-letter'a güvenle yazıldıysa gelinir.
+            // Buraya yalnızca mesaj işlendiyse veya retry/dead-letter kuyruğuna güvenle yazıldıysa gelinir.
             // Öncesinde çökersek ack gitmez ve RabbitMQ mesajı yeniden teslim eder.
             await channel.BasicAckAsync(delivery.DeliveryTag, multiple: false, cancellationToken);
         }
     }
 
-    private async Task MoveToDeadLetterAsync(
-        IChannel channel, IReadOnlyBasicProperties original, byte[] body, string error, CancellationToken cancellationToken)
+    private async Task MoveToRetryOrDeadLetterAsync(
+        IChannel channel, IReadOnlyBasicProperties original, byte[] body, Exception exception, CancellationToken cancellationToken)
     {
-        // MessageId, CorrelationId ve Type aynen korunur; yalnızca hata nedeni eklenir.
-        var properties = new BasicProperties(original)
-        {
-            Headers = new Dictionary<string, object?> { ["x-error"] = error }
-        };
+        // MessageId, CorrelationId ve Type aynen korunur.
+        var properties = new BasicProperties(original);
+        var retryCount = GetRetryCount(original);
+        var isPermanent = exception is PermanentMessageException or JsonException;
 
-        // Boş exchange adı RabbitMQ'nun hazır exchange'idir: mesajı doğrudan adı verilen kuyruğa bırakır.
-        await channel.BasicPublishAsync(
-            exchange: "", RabbitMqTopology.DeadLetterQueueOf(Queue), mandatory: true, properties, body, cancellationToken);
+        if (!isPermanent && retryCount < retrySettings.MaxRetries)
+        {
+            logger.LogWarning(exception, "Mesaj işlenemedi, {DelaySeconds} sn sonra tekrar denenecek: {Queue} {MessageId} {RetryCount}",
+                retrySettings.DelaySeconds, Queue, original.MessageId, retryCount + 1);
+
+            properties.Headers = new Dictionary<string, object?> { [RetryCountHeader] = retryCount + 1 };
+            properties.Expiration = (retrySettings.DelaySeconds * 1000).ToString(); // milisaniye
+            await PublishToQueueAsync(channel, RabbitMqTopology.RetryQueueOf(Queue), properties, body, cancellationToken);
+            return;
+        }
+
+        logger.LogError(exception, "Mesaj işlenemedi, dead-letter kuyruğuna aktarılıyor: {Queue} {MessageId}",
+            Queue, original.MessageId);
+
+        // Deneme sayısı bilerek taşınmaz: mesaj elle geri alınırsa denemeler baştan başlasın.
+        properties.Headers = new Dictionary<string, object?> { [ErrorHeader] = exception.Message };
+        await PublishToQueueAsync(channel, RabbitMqTopology.DeadLetterQueueOf(Queue), properties, body, cancellationToken);
     }
+
+    private static int GetRetryCount(IReadOnlyBasicProperties properties) =>
+        properties.Headers?.TryGetValue(RetryCountHeader, out var value) == true && value is int count ? count : 0;
+
+    // Boş exchange adı RabbitMQ'nun hazır exchange'idir: mesajı doğrudan adı verilen kuyruğa bırakır.
+    private static async Task PublishToQueueAsync(
+        IChannel channel, string queue, BasicProperties properties, byte[] body, CancellationToken cancellationToken) =>
+        await channel.BasicPublishAsync(
+            exchange: "", queue, mandatory: true, properties, body, cancellationToken);
 }

@@ -6,8 +6,11 @@ namespace IntegrationWorker.Consumers;
 
 // OrderCompleted mesajını Notification.Api'ye HTTP isteğine çevirir. İş kararı vermez.
 public class NotificationConsumer(
-    RabbitMqConnection connection, IHttpClientFactory httpClientFactory, ILogger<NotificationConsumer> logger)
-    : RabbitMqConsumer(connection, logger)
+    RabbitMqConnection connection,
+    RetrySettings retrySettings,
+    IHttpClientFactory httpClientFactory,
+    ILogger<NotificationConsumer> logger)
+    : RabbitMqConsumer(connection, retrySettings, logger)
 {
     public const string HttpClientName = "NotificationApi";
 
