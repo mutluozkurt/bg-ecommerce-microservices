@@ -23,6 +23,12 @@ export interface Order {
   items: OrderItem[];
 }
 
+export const STATUS_TEXT: Record<Order['status'], string> = {
+  Pending: 'Bekliyor',
+  Confirmed: 'Onaylandı',
+  Cancelled: 'İptal edildi',
+};
+
 export async function getProduct(id: number): Promise<Product> {
   const response = await fetch(`/api/products/${id}`);
   if (!response.ok) throw new Error('Stock.Api cevap vermiyor.');

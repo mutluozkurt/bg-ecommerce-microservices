@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { createOrder, getOrder, getProduct, type CreateOrderRequest, type Order, type Product } from './api';
 import { OrderForm } from './OrderForm';
 import { OrderList, type TrackedOrder } from './OrderList';
+import { Summary } from './Summary';
 
 // Stock.Api'de ürün listesi endpoint'i yok; örnek ürünler tek tek okunur.
 const PRODUCT_IDS = [1, 2, 3, 4, 5];
@@ -51,6 +52,7 @@ export function App() {
   return (
     <main>
       <h1>Sipariş Ekranı</h1>
+      <Summary orders={orders} />
       <OrderForm products={products} stockError={stockError} onSubmit={submitOrder} />
       <OrderList orders={orders} products={products} />
     </main>
