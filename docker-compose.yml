@@ -46,13 +46,15 @@ services:
     volumes:
       - seq-data:/data
 
+  # PostgreSQL en fazla 100 bağlantı kabul eder ve üç servis onu paylaşır.
+  # Bu yüzden her servisin bağlantı havuzu 30 ile sınırlı (Maximum Pool Size).
   order-api:
     build:
       context: .
       args:
         PROJECT: Order.Api
     environment:
-      ConnectionStrings__OrderDb: Host=postgres;Database=order_db;Username=postgres;Password=postgres
+      ConnectionStrings__OrderDb: Host=postgres;Database=order_db;Username=postgres;Password=postgres;Maximum Pool Size=30
       RabbitMq__HostName: rabbitmq
       Seq__Url: http://seq
     ports:
@@ -67,7 +69,7 @@ services:
       args:
         PROJECT: Stock.Api
     environment:
-      ConnectionStrings__StockDb: Host=postgres;Database=stock_db;Username=postgres;Password=postgres
+      ConnectionStrings__StockDb: Host=postgres;Database=stock_db;Username=postgres;Password=postgres;Maximum Pool Size=30
       RabbitMq__HostName: rabbitmq
       Seq__Url: http://seq
     ports:
@@ -82,7 +84,7 @@ services:
       args:
         PROJECT: Notification.Api
     environment:
-      ConnectionStrings__NotificationDb: Host=postgres;Database=notification_db;Username=postgres;Password=postgres
+      ConnectionStrings__NotificationDb: Host=postgres;Database=notification_db;Username=postgres;Password=postgres;Maximum Pool Size=30
       Seq__Url: http://seq
     ports:
       - "5003:8080"
@@ -100,6 +102,14 @@ services:
       Services__NotificationApi: http://notification-api:8080
       RabbitMq__HostName: rabbitmq
       Seq__Url: http://seq
+
+  # Normal "up" ile başlamaz. Çalıştırmak için: docker compose run --rm load-test
+  load-test:
+    image: grafana/k6:2.4.0
+    profiles: ["test"]
+    command: run /scripts/orders.js
+    volumes:
+      - ./tests/load:/scripts:ro
 
 volumes:
   postgres-data:

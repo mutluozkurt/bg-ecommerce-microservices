@@ -2,7 +2,7 @@
 
 Dağıtık bir sistemde mesajlaşma ve veri yönetiminin getirdiği zorluklar ve çözümlerimiz.
 
-> **Durum:** Bu zorlukları tasarım sırasında ele aldık. Test sonucu yazan maddeler kodlandı ve denendi. "Bekliyor" yazanlar kendi adımında yazılıp test edilecek.
+> İlk maddeleri tasarım sırasında öngördük ve kodlayınca denedik. 10. maddeyi (bağlantı sınırı) ise yük testi ortaya çıkardı.
 
 ## Mesajlaşma (RabbitMQ)
 
@@ -67,7 +67,7 @@ Dağıtık bir sistemde mesajlaşma ve veri yönetiminin getirdiği zorluklar ve
 - **Sorun:** İki istek de stokta 1 ürün görür, ikisi de düşer.
 - **Neden:** Önce okuyup sonra yazmak iki ayrı işlemdir, araya başka istek girebilir.
 - **Çözüm:** Kontrol ve düşüm tek `UPDATE` sorgusunda, "stok yeterliyse" koşuluyla yapılıyor. PostgreSQL ikinci isteği satır kilidinde bekletiyor ve koşulu güncel stokla yeniden kontrol ediyor.
-- **Test (3. adım):** Otomatik test: stokta 1 ürün varken iki sipariş aynı anda geldi, biri `Decreased`, diğeri `Rejected` oldu. Kodu geçici olarak "önce oku, sonra yaz" haline getirince bu test başarısız oldu, yani hatayı yakalıyor. 100 siparişlik yük testi 7. adımda.
+- **Test (3. adım):** Otomatik test: stokta 1 ürün varken iki sipariş aynı anda geldi, biri `Decreased`, diğeri `Rejected` oldu. Kodu geçici olarak "önce oku, sonra yaz" haline getirince bu test başarısız oldu, yani hatayı yakalıyor. 7. adımda 50 stoklu ürüne aynı anda 100 sipariş verildi (1 ve 3 Worker ile): her seferinde tam 50 `Confirmed`, 50 `Cancelled`, kalan stok 0.
 
 ### 8. Düşümler geri alınmalı ama ret sonucu kaybolmamalı
 
@@ -83,9 +83,16 @@ Dağıtık bir sistemde mesajlaşma ve veri yönetiminin getirdiği zorluklar ve
 - **Çözüm:** Ürünleri her zaman `ProductId` sırasıyla güncelliyoruz.
 - **Test (3. adım, elle):** Yarısı A-B, yarısı B-A sırasında 400 sipariş, 40 eşzamanlı istekle gönderildi. Sıralama kaldırıldığında 363 deadlock oluştu ve 382 istek hata aldı. Sıralamayla deadlock 0, 400 isteğin tamamı başarılı.
 
+### 10. Üç servis PostgreSQL'in bağlantı sınırını doldurdu
+
+- **Sorun:** 3 Worker ile yapılan yük testinde PostgreSQL "too many clients already" hatası verdi. 3 bildirim ilk denemede işlenemedi ve tekrar kuyruğuna düştü.
+- **Neden:** PostgreSQL varsayılan olarak en fazla 100 bağlantı kabul eder. Üç servis aynı sunucuyu paylaşıyor ve her birinin bağlantı havuzu tek başına 100'e kadar çıkabiliyordu.
+- **Çözüm:** Her servisin havuzunu 30 ile sınırladık (`Maximum Pool Size=30`). Havuz doluysa istek hata almak yerine sırada bekliyor. Servisler çoğaltılırsa bu sayı yeniden hesaplanmalı.
+- **Test (7. adım):** Aynı test temiz veritabanında iki kez tekrarlandı. En fazla 43 bağlantı görüldü, hata oluşmadı, 100 siparişin 200 bildirimi de gitti.
+
 ## Servis sınırları
 
-### 10. Kuyruktaki mesajı HTTP isteğine kim çevirecek?
+### 11. Kuyruktaki mesajı HTTP isteğine kim çevirecek?
 
 - **Sorun:** Case, stok düşürme ve bildirimin kuyruk üzerinden HTTP isteğiyle yapılmasını istiyor. Kuyruğu dinleyip bu isteği atacak bir bileşen gerekiyor.
 - **Neden:** RabbitMQ mesajı iletir ama servislere HTTP isteği atmaz. Bu işi Order.Api yapsaydı stok ve bildirim servislerini tanımak zorunda kalır, onlara bağımlı olurdu.

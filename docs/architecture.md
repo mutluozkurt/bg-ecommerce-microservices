@@ -2,7 +2,7 @@
 
 Sipariş alan, stoğu düşen ve müşteriye bildirim gönderen üç mikroservis. Servisler RabbitMQ ile haberleşir, her birinin kendi PostgreSQL veritabanı vardır.
 
-> **Durum:** Bu dokümandaki akışların tamamı kodlandı ve denendi. Kalan iş: yük testi ve README (7. adım).
+> **Durum:** Bu dokümandaki akışların tamamı kodlandı ve denendi.
 
 ## 1. Genel mimari
 
@@ -220,4 +220,4 @@ Diğer iki kuyruk (`order.stock-result`, `notification.send`) da aynı şekilde 
 | `FOR UPDATE SKIP LOCKED` | İki outbox yayıncısı aynı kaydı aynı anda almasın |
 | Satırları `ProductId` sırasıyla güncellemek | İki sipariş birbirinin kilidini bekleyip deadlock oluşturmasın |
 
-Üç veritabanı tek PostgreSQL sunucusunda durur. Servisler yalnızca kendi veritabanına bağlanır; istenirse her biri ayrı sunucuya taşınabilir.
+Üç veritabanı tek PostgreSQL sunucusunda durur. Servisler yalnızca kendi veritabanına bağlanır; istenirse her biri ayrı sunucuya taşınabilir. Sunucunun 100 bağlantı sınırını paylaştıkları için her servisin bağlantı havuzu 30 ile sınırlıdır.
