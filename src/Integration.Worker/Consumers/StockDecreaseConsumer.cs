@@ -1,8 +1,6 @@
-using System.Net.Http.Json;
 using System.Text.Json;
 using Shared.Messages;
 using Shared.Messaging;
-using Shared.Web;
 
 namespace IntegrationWorker.Consumers;
 
@@ -19,17 +17,9 @@ public class StockDecreaseConsumer(
     {
         var message = JsonSerializer.Deserialize<OrderCreated>(body)!;
 
-        using var request = new HttpRequestMessage(HttpMethod.Post, "/stock/decrease")
-        {
-            Content = JsonContent.Create(new { message.OrderId, message.Items })
-        };
-        request.Headers.Add(CorrelationIdMiddleware.HeaderName, message.CorrelationId.ToString());
-
         using var client = httpClientFactory.CreateClient(HttpClientName);
-        using var response = await client.SendAsync(request, cancellationToken);
-
-        // Başarısız cevapta hata fırlatır; temel sınıf mesajı dead-letter kuyruğuna aktarır.
-        response.EnsureSuccessStatusCode();
+        await client.PostWithCorrelationIdAsync(
+            "/stock/decrease", new { message.OrderId, message.Items }, message.CorrelationId, cancellationToken);
 
         logger.LogInformation("Stok isteği tamamlandı: {OrderId}", message.OrderId);
     }

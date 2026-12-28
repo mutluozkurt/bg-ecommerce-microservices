@@ -82,6 +82,7 @@ services:
       args:
         PROJECT: Notification.Api
     environment:
+      ConnectionStrings__NotificationDb: Host=postgres;Database=notification_db;Username=postgres;Password=postgres
       Seq__Url: http://seq
     ports:
       - "5003:8080"
@@ -96,6 +97,7 @@ services:
         PROJECT: Integration.Worker
     environment:
       Services__StockApi: http://stock-api:8080
+      Services__NotificationApi: http://notification-api:8080
       RabbitMq__HostName: rabbitmq
       Seq__Url: http://seq
 

@@ -32,7 +32,7 @@ Dağıtık bir sistemde mesajlaşma ve veri yönetiminin getirdiği zorluklar ve
   - Otomatik test: aynı istek art arda iki kez geldi, stok bir kez düştü ve tek `StockDecreased` mesajı oluştu.
   - Elle: aynı istek **aynı anda** 20 kez gönderildi. Hepsi 200 ve aynı sonucu aldı, stok yalnızca 1 azaldı.
   - 4. adım, sipariş tarafı (elle): onaylanmış siparişe aynı `StockDecreased` üç kez, ardından bir `StockRejected` gönderildi. Durum `Confirmed` kaldı, tek `OrderCompleted` oluştu.
-  - Bildirim 5. adımda test edilecek.
+  - 5. adım, bildirim tarafı (elle): aynı istek aynı anda 20 kez gönderildi. Bir e-posta ve bir SMS gitti.
 
 ### 4. Hatalı mesaj sistemi kilitleyebilir
 
@@ -41,30 +41,38 @@ Dağıtık bir sistemde mesajlaşma ve veri yönetiminin getirdiği zorluklar ve
 - **Çözüm:** Geçici hata beklemeli olarak en fazla iki kez daha deneniyor, sonra `.dead` kuyruğuna gidiyor (3 teslim x 2 istek = en fazla 6 HTTP isteği). Kalıcı hata doğrudan `.dead`'e gidiyor. Yetersiz stok hata sayılmıyor.
 - **Test:** Bekliyor (6. adım).
 
+### 5. Bildirimin bir kısmı gidip bir kısmı gitmeyebilir
+
+- **Sorun:** E-posta gönderildi, SMS başarısız oldu. Mesaj tekrar gelince müşteri ikinci kez e-posta alabilir.
+- **Neden:** Tek mesaj iki ayrı gönderim başlatıyor. Gönderilen e-posta geri alınamaz.
+- **Çözüm:** Her kanal kendi transaction'ında: önce kayıt eklenir, sonra gönderilir, en son commit edilir. Gönderim başarısızsa kayıt da geri alınır. Tekrarda kaydı olan kanal atlanır.
+- **Kalan risk:** Gönderimden sonra, commit'ten önce çökülürse o bildirim ikinci kez gidebilir.
+- **Test (5. adım, elle):** SMS gönderimini geçici olarak bozduk. Yalnızca e-posta kaydedildi ve istek 500 döndü. Düzeltip tekrar gönderince e-posta atlandı, yalnızca SMS gitti.
+
 ## Veri yönetimi (PostgreSQL)
 
-### 5. Sipariş ve stok tek transaction'da güncellenemez
+### 6. Sipariş ve stok tek transaction'da güncellenemez
 
 - **Sorun:** Sipariş alınır ama stok yetersiz çıkabilir. İki veritabanı bir süre farklı şey söyler.
 - **Neden:** Her servisin kendi veritabanı var.
 - **Çözüm:** Sipariş `Pending` başlıyor. Stok sonucu mesajla gelince `Confirmed` veya `Cancelled` oluyor. Anlık tutarlılık yerine kısa süre sonra oluşan tutarlılığı kabul ediyoruz.
 - **Test (4. adım, elle):** Stoklu sipariş yaklaşık 2,5 saniyede `Confirmed`, stoksuz sipariş `Cancelled` oldu. Gecikmenin çoğu, saniyede bir çalışan iki outbox yayıncısından geliyor.
 
-### 6. Son ürünü aynı anda iki kişi almak isteyebilir
+### 7. Son ürünü aynı anda iki kişi almak isteyebilir
 
 - **Sorun:** İki istek de stokta 1 ürün görür, ikisi de düşer.
 - **Neden:** Önce okuyup sonra yazmak iki ayrı işlemdir, araya başka istek girebilir.
 - **Çözüm:** Kontrol ve düşüm tek `UPDATE` sorgusunda, "stok yeterliyse" koşuluyla yapılıyor. PostgreSQL ikinci isteği satır kilidinde bekletiyor ve koşulu güncel stokla yeniden kontrol ediyor.
 - **Test (3. adım):** Otomatik test: stokta 1 ürün varken iki sipariş aynı anda geldi, biri `Decreased`, diğeri `Rejected` oldu. Kodu geçici olarak "önce oku, sonra yaz" haline getirince bu test başarısız oldu, yani hatayı yakalıyor. 100 siparişlik yük testi 7. adımda.
 
-### 7. Düşümler geri alınmalı ama ret sonucu kaybolmamalı
+### 8. Düşümler geri alınmalı ama ret sonucu kaybolmamalı
 
 - **Sorun:** Çok ürünlü siparişte ikinci ürün yetersizse ilk düşüm geri alınmalı. Ama tüm transaction geri alınırsa `StockRejected` mesajı da silinir ve sipariş `Pending` kalır.
 - **Neden:** Düşümler, işlem kaydı ve outbox kaydı aynı transaction'da.
 - **Çözüm:** Düşümlerden önce savepoint alıyoruz. Yetersizlikte yalnızca savepoint'e dönüyoruz, ret kaydı ve mesajı commit ediliyor.
 - **Test (3. adım):** Otomatik test: iki üründen biri yetersizdi, iki stok da değişmedi ve `StockRejected` kaydedildi. Savepoint'e dönüşü kaldırınca da, tüm transaction'ı geri alınca da test başarısız oldu.
 
-### 8. İki sipariş birbirini kilitleyebilir
+### 9. İki sipariş birbirini kilitleyebilir
 
 - **Sorun:** Bir sipariş önce A sonra B ürününü, diğeri önce B sonra A ürününü güncellerse ikisi de birbirini bekler (deadlock).
 - **Neden:** Güncellenen satır, transaction bitene kadar kilitli kalır.
@@ -73,7 +81,7 @@ Dağıtık bir sistemde mesajlaşma ve veri yönetiminin getirdiği zorluklar ve
 
 ## Servis sınırları
 
-### 9. Kuyruktaki mesajı HTTP isteğine kim çevirecek?
+### 10. Kuyruktaki mesajı HTTP isteğine kim çevirecek?
 
 - **Sorun:** Case, stok düşürme ve bildirimin kuyruk üzerinden HTTP isteğiyle yapılmasını istiyor. Kuyruğu dinleyip bu isteği atacak bir bileşen gerekiyor.
 - **Neden:** RabbitMQ mesajı iletir ama servislere HTTP isteği atmaz. Bu işi Order.Api yapsaydı stok ve bildirim servislerini tanımak zorunda kalır, onlara bağımlı olurdu.

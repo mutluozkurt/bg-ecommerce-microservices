@@ -2,7 +2,7 @@
 
 Sipariş alan, stoğu düşen ve müşteriye bildirim gönderen üç mikroservis. Servisler RabbitMQ ile haberleşir, her birinin kendi PostgreSQL veritabanı vardır.
 
-> **Durum:** Bu doküman hedef tasarımı anlatır. Sipariş alma, stok düşürme ve siparişin sonuçlanması baştan sona çalışıyor. Bildirim 5. adımda, beklemeli tekrar 6. adımda yazılacak; o zamana kadar hatalı mesaj doğrudan `.dead` kuyruğuna gidiyor.
+> **Durum:** Bu doküman hedef tasarımı anlatır. Sipariş, stok ve bildirim akışı baştan sona çalışıyor. Beklemeli tekrar 6. adımda yazılacak; o zamana kadar hatalı mesaj doğrudan `.dead` kuyruğuna gidiyor.
 
 ## 1. Genel mimari
 
