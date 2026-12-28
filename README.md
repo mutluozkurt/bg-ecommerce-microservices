@@ -69,6 +69,7 @@ CorrelationId = 'buraya-id'
 | Endpoint | Açıklama |
 |---|---|
 | `POST /orders` | Sipariş verir |
+| `GET /orders?page=1&pageSize=10` | Siparişleri yeniden eskiye sayfalı listeler, durum sayılarını döner |
 | `GET /orders/{id}` | Sipariş durumunu gösterir |
 | `GET /products/{id}` | Ürünü ve stoğunu gösterir |
 | `POST /stock/decrease` | Stok düşer (Worker çağırır) |

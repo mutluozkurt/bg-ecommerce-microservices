@@ -20,11 +20,22 @@ public record struct OrderItemRequest(
     [Range(1, int.MaxValue, ErrorMessage = "Quantity must be positive.")] int Quantity);
 
 public record OrderResponse(
-    Guid Id, string Status, string? CancelReason, DateTime CreatedAt, List<OrderItemResponse> Items)
+    Guid Id, string CustomerEmail, string Status, string? CancelReason, DateTime CreatedAt, List<OrderItemResponse> Items)
 {
     public static OrderResponse From(Order order) =>
-        new(order.Id, order.Status.ToString(), order.CancelReason, order.CreatedAt,
+        new(order.Id, order.CustomerEmail, order.Status.ToString(), order.CancelReason, order.CreatedAt,
             order.Items.Select(i => new OrderItemResponse(i.ProductId, i.Quantity)).ToList());
 }
 
 public record OrderItemResponse(int ProductId, int Quantity);
+
+// Items yalnızca istenen sayfadır; sayılar bütün siparişleri kapsar.
+public record OrderListResponse(List<OrderResponse> Items, int Total, int Pending, int Confirmed, int Cancelled)
+{
+    public static OrderListResponse From(List<Order> orders, Dictionary<OrderStatus, int> counts) =>
+        new(orders.Select(OrderResponse.From).ToList(),
+            counts.Values.Sum(),
+            counts.GetValueOrDefault(OrderStatus.Pending),
+            counts.GetValueOrDefault(OrderStatus.Confirmed),
+            counts.GetValueOrDefault(OrderStatus.Cancelled));
+}

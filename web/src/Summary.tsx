@@ -1,17 +1,21 @@
-import { STATUS_TEXT, type Order } from './api';
+import type { OrderPage } from './api';
 
-const STATUSES: Order['status'][] = ['Pending', 'Confirmed', 'Cancelled'];
-
-// Sayılar yalnızca bu sayfada verilen siparişleri kapsar.
-export function Summary({ orders }: { orders: Order[] }) {
+// Sayılar Order.Api'den gelir; yalnızca ekrandaki sayfayı değil bütün siparişleri kapsar.
+export function Summary({ orders }: { orders: OrderPage }) {
   return (
     <div className="summary">
-      {STATUSES.map((status) => (
-        <div key={status}>
-          <span>{STATUS_TEXT[status]}</span>
-          <strong>{orders.filter((order) => order.status === status).length}</strong>
-        </div>
-      ))}
+      <div>
+        <span>Bekleyen</span>
+        <strong>{orders.pending}</strong>
+      </div>
+      <div>
+        <span>Onaylanan</span>
+        <strong>{orders.confirmed}</strong>
+      </div>
+      <div>
+        <span>İptal edilen</span>
+        <strong>{orders.cancelled}</strong>
+      </div>
     </div>
   );
 }

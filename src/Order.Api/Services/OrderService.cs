@@ -43,6 +43,10 @@ public class OrderService(OrderRepository repository, ILogger<OrderService> logg
     public Task<Order?> GetAsync(Guid id, CancellationToken cancellationToken) =>
         repository.GetAsync(id, cancellationToken);
 
+    public Task<(List<Order> Orders, Dictionary<OrderStatus, int> Counts)> GetPageAsync(
+        int page, int pageSize, CancellationToken cancellationToken) =>
+        repository.GetPageAsync(page, pageSize, cancellationToken);
+
     // Stok sonucu gelince siparişi sonuçlandırır.
     public async Task CompleteAsync(
         Guid orderId, OrderStatus status, string? cancelReason, Guid correlationId, CancellationToken cancellationToken)

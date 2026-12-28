@@ -197,6 +197,45 @@
           }
         }
       ]
+    },
+    {
+      "name": "6. Siparişleri listele",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{orderApi}}/orders?page=1&pageSize=10",
+          "host": [
+            "{{orderApi}}"
+          ],
+          "path": [
+            "orders"
+          ],
+          "query": [
+            {
+              "key": "page",
+              "value": "1"
+            },
+            {
+              "key": "pageSize",
+              "value": "10"
+            }
+          ]
+        },
+        "description": "Yeniden eskiye, sayfalı liste."
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200 döner\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
     }
   ],
   "variable": [

@@ -17,17 +17,20 @@ export interface CreateOrderRequest {
 
 export interface Order {
   id: string;
+  customerEmail: string;
   status: 'Pending' | 'Confirmed' | 'Cancelled';
   cancelReason: string | null;
   createdAt: string;
   items: OrderItem[];
 }
 
-export const STATUS_TEXT: Record<Order['status'], string> = {
-  Pending: 'Bekliyor',
-  Confirmed: 'Onaylandı',
-  Cancelled: 'İptal edildi',
-};
+export interface OrderPage {
+  items: Order[];
+  total: number;
+  pending: number;
+  confirmed: number;
+  cancelled: number;
+}
 
 export async function getProduct(id: number): Promise<Product> {
   const response = await fetch(`/api/products/${id}`);
@@ -35,8 +38,8 @@ export async function getProduct(id: number): Promise<Product> {
   return response.json();
 }
 
-export async function getOrder(id: string): Promise<Order> {
-  const response = await fetch(`/api/orders/${id}`);
+export async function getOrders(page: number, pageSize: number): Promise<OrderPage> {
+  const response = await fetch(`/api/orders?page=${page}&pageSize=${pageSize}`);
   if (!response.ok) throw new Error('Order.Api cevap vermiyor.');
   return response.json();
 }

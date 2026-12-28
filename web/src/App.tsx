@@ -1,16 +1,24 @@
 import { useEffect, useState } from 'react';
-import { createOrder, getOrder, getProduct, type CreateOrderRequest, type Order, type Product } from './api';
+import { createOrder, getOrders, getProduct, type CreateOrderRequest, type OrderPage, type Product } from './api';
 import { OrderForm } from './OrderForm';
-import { OrderList, type TrackedOrder } from './OrderList';
+import { OrderList } from './OrderList';
 import { Summary } from './Summary';
 
 // Stock.Api'de ürün listesi endpoint'i yok; örnek ürünler tek tek okunur.
 const PRODUCT_IDS = [1, 2, 3, 4, 5];
+const PAGE_SIZE = 10;
 
 export function App() {
   const [products, setProducts] = useState<Product[]>([]);
-  const [orders, setOrders] = useState<TrackedOrder[]>([]);
   const [stockError, setStockError] = useState('');
+  const [page, setPage] = useState(1);
+  const [orders, setOrders] = useState<OrderPage>({ items: [], total: 0, pending: 0, confirmed: 0, cancelled: 0 });
+  const [orderError, setOrderError] = useState('');
+
+  // Correlation id yalnızca POST cevabında gelir: { sipariş no: correlation id }
+  const [correlationIds, setCorrelationIds] = useState<Record<string, string>>({});
+
+  const hasPending = orders.pending > 0;
 
   async function loadProducts() {
     try {
@@ -21,32 +29,36 @@ export function App() {
     }
   }
 
+  // Sayfa değişince ve yeni sipariş verilince (correlationIds değişir) liste yeniden okunur.
+  // Bekleyen sipariş varken saniyede bir yenilenir, kalmayınca durur.
   useEffect(() => {
-    loadProducts();
-  }, []);
+    let active = true;
 
-  // Bekleyen sipariş varken durumlar saniyede bir sorgulanır.
-  // orders her değiştiğinde effect yeniden çalışır; bekleyen kalmayınca durur.
-  useEffect(() => {
-    const pending = orders.filter((order) => order.status === 'Pending');
-    if (pending.length === 0) return;
-
-    const timer = setTimeout(async () => {
-      // Servise ulaşılamazsa eski durum korunur, bir sonraki turda tekrar denenir.
-      const latest = await Promise.all(pending.map((order) => getOrder(order.id).catch((): Order => order)));
-
-      setOrders((current) =>
-        current.map((order) => ({ ...order, ...latest.find((item) => item.id === order.id) })),
-      );
+    async function load() {
       loadProducts();
-    }, 1000);
+      try {
+        const result = await getOrders(page, PAGE_SIZE);
+        if (!active) return; // Bu sırada sayfa değişti, eski cevabı yok say.
+        setOrders(result);
+        setOrderError('');
+      } catch (e) {
+        if (active) setOrderError((e as Error).message);
+      }
+    }
 
-    return () => clearTimeout(timer);
-  }, [orders]);
+    load();
+    const timer = hasPending ? setInterval(load, 1000) : undefined;
+
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [page, hasPending, correlationIds]);
 
   async function submitOrder(request: CreateOrderRequest) {
     const { order, correlationId } = await createOrder(request);
-    setOrders((current) => [{ ...order, correlationId }, ...current]);
+    setCorrelationIds((current) => ({ ...current, [order.id]: correlationId }));
+    setPage(1);
   }
 
   return (
@@ -54,7 +66,15 @@ export function App() {
       <h1>Sipariş Ekranı</h1>
       <Summary orders={orders} />
       <OrderForm products={products} stockError={stockError} onSubmit={submitOrder} />
-      <OrderList orders={orders} products={products} />
+      <OrderList
+        orders={orders}
+        products={products}
+        correlationIds={correlationIds}
+        error={orderError}
+        page={page}
+        pageCount={Math.max(1, Math.ceil(orders.total / PAGE_SIZE))}
+        onPageChange={setPage}
+      />
     </main>
   );
 }

@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using OrderApi.Services;
 using Shared.Web;
 
@@ -14,6 +15,17 @@ public static class OrderEndpoints
 
             // 202: sipariş alındı ama sonucu henüz belli değil.
             return Results.Accepted($"/orders/{order.Id}", OrderResponse.From(order));
+        });
+
+        // Üst sınırlar: tek istekte bütün tablo çekilemesin, Skip hesabı int sınırını aşmasın.
+        app.MapGet("/orders", async (
+            OrderService service,
+            CancellationToken cancellationToken,
+            [Range(1, 1_000_000)] int page = 1,
+            [Range(1, 50)] int pageSize = 10) =>
+        {
+            var (orders, counts) = await service.GetPageAsync(page, pageSize, cancellationToken);
+            return Results.Ok(OrderListResponse.From(orders, counts));
         });
 
         app.MapGet("/orders/{id:guid}", async (

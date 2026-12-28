@@ -20,6 +20,28 @@ public class OrderRepository(OrderDbContext db)
             .Include(o => o.Items)
             .FirstOrDefaultAsync(o => o.Id == id, cancellationToken);
 
+    public async Task<(List<Order> Orders, Dictionary<OrderStatus, int> Counts)> GetPageAsync(
+        int page, int pageSize, CancellationToken cancellationToken)
+    {
+        // Hiç siparişi olmayan durum sonuçta yer almaz.
+        var counts = await db.Orders
+            .GroupBy(o => o.Status)
+            .Select(g => new { Status = g.Key, Count = g.Count() })
+            .ToDictionaryAsync(g => g.Status, g => g.Count, cancellationToken);
+
+        // Zamanı aynı olan siparişlerde sıra Id ile kesinleşir; yoksa bir sipariş iki sayfada çıkabilir.
+        var orders = await db.Orders
+            .AsNoTracking()
+            .Include(o => o.Items.OrderBy(item => item.ProductId))
+            .OrderByDescending(o => o.CreatedAt)
+            .ThenByDescending(o => o.Id)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(cancellationToken);
+
+        return (orders, counts);
+    }
+
     public Task<IDbContextTransaction> BeginTransactionAsync(CancellationToken cancellationToken) =>
         db.Database.BeginTransactionAsync(cancellationToken);
 
