@@ -2,7 +2,7 @@
 
 Dağıtık bir sistemde mesajlaşma ve veri yönetiminin getirdiği zorluklar ve çözümlerimiz.
 
-> **Durum:** Bu zorlukları tasarım sırasında ele aldık. 1. ve 2. madde kodlandı ve test edildi. "Bekliyor" yazanlar kendi adımında yazılıp test edilecek.
+> **Durum:** Bu zorlukları tasarım sırasında ele aldık. Test sonucu yazan maddeler kodlandı ve denendi. "Bekliyor" yazanlar kendi adımında yazılıp test edilecek.
 
 ## Mesajlaşma (RabbitMQ)
 
@@ -28,7 +28,10 @@ Dağıtık bir sistemde mesajlaşma ve veri yönetiminin getirdiği zorluklar ve
 - **Sorun:** Stok düştü ama HTTP cevabı kayboldu. Worker tekrar dener ve stok ikinci kez düşebilir.
 - **Neden:** Gönderen taraf, işlemin mi yoksa cevabın mı kaybolduğunu bilemez. Bu yüzden mesajlar "en az bir kez" iletilir.
 - **Çözüm:** Tüketiciler idempotent. Stokta `OrderId`, bildirimde `OrderId + Channel` unique. Sipariş durumu yalnızca `Pending` ise değişiyor.
-- **Test:** Bekliyor (3. adım). Aynı istek iki kez gönderilecek, stok bir kez düşmeli.
+- **Test (3. adım, stok tarafı):**
+  - Otomatik test: aynı istek art arda iki kez geldi, stok bir kez düştü ve tek `StockDecreased` mesajı oluştu.
+  - Elle: aynı istek **aynı anda** 20 kez gönderildi. Hepsi 200 ve aynı sonucu aldı, stok yalnızca 1 azaldı.
+  - Sipariş durumu 4., bildirim 5. adımda test edilecek.
 
 ### 4. Hatalı mesaj sistemi kilitleyebilir
 
@@ -51,21 +54,21 @@ Dağıtık bir sistemde mesajlaşma ve veri yönetiminin getirdiği zorluklar ve
 - **Sorun:** İki istek de stokta 1 ürün görür, ikisi de düşer.
 - **Neden:** Önce okuyup sonra yazmak iki ayrı işlemdir, araya başka istek girebilir.
 - **Çözüm:** Kontrol ve düşüm tek `UPDATE` sorgusunda, "stok yeterliyse" koşuluyla yapılıyor. PostgreSQL ikinci isteği satır kilidinde bekletiyor ve koşulu güncel stokla yeniden kontrol ediyor.
-- **Test:** Bekliyor (3. adım: eşzamanlı istek testi, 7. adım: yük testi).
+- **Test (3. adım):** Otomatik test: stokta 1 ürün varken iki sipariş aynı anda geldi, biri `Decreased`, diğeri `Rejected` oldu. Kodu geçici olarak "önce oku, sonra yaz" haline getirince bu test başarısız oldu, yani hatayı yakalıyor. 100 siparişlik yük testi 7. adımda.
 
 ### 7. Düşümler geri alınmalı ama ret sonucu kaybolmamalı
 
 - **Sorun:** Çok ürünlü siparişte ikinci ürün yetersizse ilk düşüm geri alınmalı. Ama tüm transaction geri alınırsa `StockRejected` mesajı da silinir ve sipariş `Pending` kalır.
 - **Neden:** Düşümler, işlem kaydı ve outbox kaydı aynı transaction'da.
 - **Çözüm:** Düşümlerden önce savepoint alıyoruz. Yetersizlikte yalnızca savepoint'e dönüyoruz, ret kaydı ve mesajı commit ediliyor.
-- **Test:** Bekliyor (3. adım).
+- **Test (3. adım):** Otomatik test: iki üründen biri yetersizdi, iki stok da değişmedi ve `StockRejected` kaydedildi. Savepoint'e dönüşü kaldırınca da, tüm transaction'ı geri alınca da test başarısız oldu.
 
 ### 8. İki sipariş birbirini kilitleyebilir
 
 - **Sorun:** Bir sipariş önce A sonra B ürününü, diğeri önce B sonra A ürününü güncellerse ikisi de birbirini bekler (deadlock).
 - **Neden:** Güncellenen satır, transaction bitene kadar kilitli kalır.
 - **Çözüm:** Ürünleri her zaman `ProductId` sırasıyla güncelliyoruz.
-- **Test:** Bekliyor (3. adım).
+- **Test (3. adım, elle):** Yarısı A-B, yarısı B-A sırasında 400 sipariş, 40 eşzamanlı istekle gönderildi. Sıralama kaldırıldığında 363 deadlock oluştu ve 382 istek hata aldı. Sıralamayla deadlock 0, 400 isteğin tamamı başarılı.
 
 ## Servis sınırları
 
