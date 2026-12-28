@@ -1,0 +1,216 @@
+{
+  "info": {
+    "name": "ECommerceMicroservices",
+    "description": "Sipariş isteği hemen Pending döner; sonucu görmek için birkaç saniye sonra 'Sipariş durumu' isteğini at.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "1. Başarılı sipariş",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{orderApi}}/orders",
+          "host": [
+            "{{orderApi}}"
+          ],
+          "path": [
+            "orders"
+          ]
+        },
+        "description": "Stok yeterli: sipariş Confirmed olur.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"customerEmail\": \"test@example.com\",\n  \"customerPhone\": \"+905551112233\",\n  \"items\": [\n    {\n      \"productId\": 1,\n      \"quantity\": 2\n    }\n  ]\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"202 döner\", () => pm.response.to.have.status(202));",
+              "// Sonraki GET isteği bu siparişi sorgular.",
+              "pm.collectionVariables.set(\"orderId\", pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Sipariş durumu",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{orderApi}}/orders/{{orderId}}",
+          "host": [
+            "{{orderApi}}"
+          ],
+          "path": [
+            "orders",
+            "{{orderId}}"
+          ]
+        },
+        "description": "Son verilen siparişin durumu."
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200 döner\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Ürün stoğu",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{stockApi}}/products/1",
+          "host": [
+            "{{stockApi}}"
+          ],
+          "path": [
+            "products",
+            "1"
+          ]
+        },
+        "description": "Keyboard'un kalan stoğu."
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"200 döner\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Yetersiz stok",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{orderApi}}/orders",
+          "host": [
+            "{{orderApi}}"
+          ],
+          "path": [
+            "orders"
+          ]
+        },
+        "description": "Webcam'in stoğu 0: sipariş Cancelled olur. Ardından 'Sipariş durumu' isteğini at.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"customerEmail\": \"test@example.com\",\n  \"customerPhone\": \"+905551112233\",\n  \"items\": [\n    {\n      \"productId\": 5,\n      \"quantity\": 1\n    }\n  ]\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"202 döner\", () => pm.response.to.have.status(202));",
+              "// Sonraki GET isteği bu siparişi sorgular.",
+              "pm.collectionVariables.set(\"orderId\", pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Geçersiz istek",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{orderApi}}/orders",
+          "host": [
+            "{{orderApi}}"
+          ],
+          "path": [
+            "orders"
+          ]
+        },
+        "description": "Geçersiz e-posta ve sıfır adet: sipariş oluşmaz.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"customerEmail\": \"gecersiz\",\n  \"customerPhone\": \"+905551112233\",\n  \"items\": [\n    {\n      \"productId\": 1,\n      \"quantity\": 0\n    }\n  ]\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"400 döner\", () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "orderApi",
+      "value": "http://localhost:5001"
+    },
+    {
+      "key": "stockApi",
+      "value": "http://localhost:5002"
+    },
+    {
+      "key": "orderId",
+      "value": ""
+    }
+  ]
+}
