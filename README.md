@@ -2,7 +2,7 @@
 
 Sipariş alan, stoğu düşen ve müşteriye bildirim gönderen üç mikroservis. Servisler RabbitMQ ile haberleşir, her birinin kendi PostgreSQL veritabanı vardır.
 
-**Teknolojiler:** .NET 10, minimal API, EF Core 10, PostgreSQL, RabbitMQ, Serilog + Seq, xUnit, Docker Compose
+**Teknolojiler:** .NET 10, minimal API, EF Core 10, PostgreSQL, RabbitMQ, Serilog + Seq, xUnit, Docker Compose; demo ekranı için React ve TypeScript
 
 ![Genel mimari](docs/images/1-genel-mimari.png)
 
@@ -27,6 +27,7 @@ Tablolar ve örnek ürünler açılışta kendiliğinden oluşur.
 
 | Adres | Ne var |
 |---|---|
+| http://localhost:5010 | Sipariş ekranı |
 | http://localhost:5001 | Order.Api |
 | http://localhost:5002 | Stock.Api |
 | http://localhost:5003 | Notification.Api |
@@ -38,6 +39,8 @@ PostgreSQL dışarıya 5433 portundan açılır (postgres / postgres). Bu parola
 Her şeyi verilerle birlikte silmek için: `docker compose down -v`
 
 ## Deneme
+
+En kolay yol [sipariş ekranı](http://localhost:5010): sipariş verilir, durumu ve kalan stok canlı izlenir. API'yi doğrudan denemek için [Postman koleksiyonu](docs/postman/ECommerceMicroservices.postman_collection.json) içe aktarılabilir veya aşağıdaki komutlar kullanılabilir.
 
 **1. Sipariş ver** (Git Bash veya Linux/macOS terminali):
 
@@ -128,7 +131,7 @@ RabbitMQ'nun kapanması, servisin çökmesi gibi arıza senaryoları elle denend
 ## Sonraki adımlar
 
 - `POST /orders` için `Idempotency-Key`
-- Giriş ve yetkilendirme, API gateway, arayüz
+- Giriş ve yetkilendirme, API gateway
 - Gerçek e-posta ve SMS sağlayıcısı
 - Fiyat bilgisi ve ödeme adımı
 - Dead-letter kuyrukları için uyarı

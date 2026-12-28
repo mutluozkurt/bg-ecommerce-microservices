@@ -4,6 +4,8 @@ Sipariş alan, stoğu düşen ve müşteriye bildirim gönderen üç mikroservis
 
 > **Durum:** Bu dokümandaki akışların tamamı kodlandı ve denendi.
 
+`web/` altındaki React ekranı yalnızca demo içindir ve diyagramlarda "İstemci" olarak geçer. İstekleri nginx, Order.Api ve Stock.Api'ye yönlendirir; ekran sipariş durumunu saniyede bir sorgular.
+
 ## 1. Genel mimari
 
 ```mermaid

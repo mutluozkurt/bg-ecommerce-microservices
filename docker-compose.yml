@@ -103,6 +103,12 @@ services:
       RabbitMq__HostName: rabbitmq
       Seq__Url: http://seq
 
+  # Demo ekranı. API isteklerini nginx ilgili servise yönlendirir.
+  web:
+    build: ./web
+    ports:
+      - "5010:80"
+
   # Normal "up" ile başlamaz. Çalıştırmak için: docker compose run --rm load-test
   load-test:
     image: grafana/k6:2.4.0
