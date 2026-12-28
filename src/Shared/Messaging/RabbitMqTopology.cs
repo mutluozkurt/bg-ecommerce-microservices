@@ -1,0 +1,39 @@
+using RabbitMQ.Client;
+
+namespace Shared.Messaging;
+
+// Exchange, kuyruk ve routing key'lerin tek tanım yeri.
+public static class RabbitMqTopology
+{
+    public const string Exchange = "ecommerce.events";
+
+    public const string StockDecreaseQueue = "stock.decrease";
+    public const string StockResultQueue = "order.stock-result";
+    public const string NotificationQueue = "notification.send";
+
+    public const string OrderCreatedKey = "order.created";
+    public const string StockDecreasedKey = "stock.decreased";
+    public const string StockRejectedKey = "stock.rejected";
+    public const string OrderCompletedKey = "order.completed";
+
+    // Her uygulama bağlanınca çalıştırır. Zaten varsa hiçbir şey değişmez.
+    // Böylece hangi uygulama önce açılırsa açılsın, mesajın gideceği kuyruk hazırdır.
+    public static async Task DeclareAsync(IChannel channel, CancellationToken cancellationToken)
+    {
+        await channel.ExchangeDeclareAsync(Exchange, ExchangeType.Topic, durable: true, cancellationToken: cancellationToken);
+
+        await DeclareQueueAsync(channel, StockDecreaseQueue, [OrderCreatedKey], cancellationToken);
+        await DeclareQueueAsync(channel, StockResultQueue, [StockDecreasedKey, StockRejectedKey], cancellationToken);
+        await DeclareQueueAsync(channel, NotificationQueue, [OrderCompletedKey], cancellationToken);
+    }
+
+    private static async Task DeclareQueueAsync(
+        IChannel channel, string queue, string[] routingKeys, CancellationToken cancellationToken)
+    {
+        await channel.QueueDeclareAsync(
+            queue, durable: true, exclusive: false, autoDelete: false, cancellationToken: cancellationToken);
+
+        foreach (var routingKey in routingKeys)
+            await channel.QueueBindAsync(queue, Exchange, routingKey, cancellationToken: cancellationToken);
+    }
+}

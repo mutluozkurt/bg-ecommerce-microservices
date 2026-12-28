@@ -52,6 +52,8 @@ services:
       args:
         PROJECT: Order.Api
     environment:
+      ConnectionStrings__OrderDb: Host=postgres;Database=order_db;Username=postgres;Password=postgres
+      RabbitMq__HostName: rabbitmq
       Seq__Url: http://seq
     ports:
       - "5001:8080"

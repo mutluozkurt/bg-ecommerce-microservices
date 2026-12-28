@@ -2,7 +2,7 @@
 
 Dağıtık bir sistemde mesajlaşma ve veri yönetiminin getirdiği zorluklar ve çözümlerimiz.
 
-> **Durum:** Bu zorlukları tasarım sırasında ele aldık. Çözümler henüz kodlanmadı. Her biri ilgili adımda yazılıp test edilince "Test" satırına gerçek sonuç eklenecek.
+> **Durum:** Bu zorlukları tasarım sırasında ele aldık. 1. ve 2. madde kodlandı ve test edildi. "Bekliyor" yazanlar kendi adımında yazılıp test edilecek.
 
 ## Mesajlaşma (RabbitMQ)
 
@@ -11,14 +11,17 @@ Dağıtık bir sistemde mesajlaşma ve veri yönetiminin getirdiği zorluklar ve
 - **Sorun:** Sipariş veritabanına yazıldıktan sonra uygulama çökerse `OrderCreated` hiç yayınlanmaz, sipariş `Pending` kalır.
 - **Neden:** PostgreSQL ve RabbitMQ aynı transaction'a giremez.
 - **Çözüm:** Mesajı da siparişle aynı transaction'da `outbox_messages` tablosuna yazıyoruz. Arka plandaki yayıncı, RabbitMQ onaylayınca kaydı gönderildi olarak işaretliyor.
-- **Test:** Bekliyor (2. adım). RabbitMQ kapalıyken sipariş verilecek, açılınca mesajın gittiği görülecek.
+- **Test (2. adım):**
+  - RabbitMQ kapalıyken siparişler 202 aldı ve mesajlar outbox'ta bekledi. RabbitMQ açılınca hepsi kendiliğinden yayınlandı.
+  - Mesaj yayınlandıktan sonra, `SentAt` commit edilmeden uygulamayı kapattık. Açılınca mesaj **aynı MessageId ile** ikinci kez yayınlandı. Outbox tekrarı engellemez, bu yüzden tüketiciler idempotent olmalı (3. madde).
+  - İki yayıncı kopyası 300 mesajı 140 + 160 olarak paylaştı, ikisinin de yayınladığı mesaj olmadı (`FOR UPDATE SKIP LOCKED`).
 
 ### 2. RabbitMQ'nun onayı mesajın kuyruğa girdiğini göstermez
 
 - **Sorun:** Hedef kuyruk henüz yoksa mesaj silinir, ama yayıncı yine de onay alır.
 - **Neden:** Publisher confirm, mesajı exchange'in işlediğini söyler. Eşleşen kuyruk olmaması RabbitMQ için hata değildir.
 - **Çözüm:** Her uygulama açılışta kuyrukları kendisi tanımlıyor. Mesajlar `mandatory` yayınlanıyor, böylece kuyruk bulunamazsa hata dönüyor.
-- **Test:** Bekliyor (2. adım).
+- **Test (2. adım):** `stock.decrease` kuyruğunu silip sipariş verdik. Yayın `NO_ROUTE` hatası aldı ve kayıt outbox'ta bekledi. Order.Api yeniden başlayınca kuyruk tanımlandı ve mesaj gitti.
 
 ### 3. Aynı mesaj birden fazla gelebilir
 
