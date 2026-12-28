@@ -16,6 +16,9 @@ public static class RabbitMqTopology
     public const string StockRejectedKey = "stock.rejected";
     public const string OrderCompletedKey = "order.completed";
 
+    // İşlenemeyen mesajların elle incelenmek üzere bekletildiği kuyruk.
+    public static string DeadLetterQueueOf(string queue) => $"{queue}.dead";
+
     // Her uygulama bağlanınca çalıştırır. Zaten varsa hiçbir şey değişmez.
     // Böylece hangi uygulama önce açılırsa açılsın, mesajın gideceği kuyruk hazırdır.
     public static async Task DeclareAsync(IChannel channel, CancellationToken cancellationToken)
@@ -32,6 +35,9 @@ public static class RabbitMqTopology
     {
         await channel.QueueDeclareAsync(
             queue, durable: true, exclusive: false, autoDelete: false, cancellationToken: cancellationToken);
+
+        await channel.QueueDeclareAsync(
+            DeadLetterQueueOf(queue), durable: true, exclusive: false, autoDelete: false, cancellationToken: cancellationToken);
 
         foreach (var routingKey in routingKeys)
             await channel.QueueBindAsync(queue, Exchange, routingKey, cancellationToken: cancellationToken);

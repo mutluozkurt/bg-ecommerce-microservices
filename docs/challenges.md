@@ -31,7 +31,8 @@ Dağıtık bir sistemde mesajlaşma ve veri yönetiminin getirdiği zorluklar ve
 - **Test (3. adım, stok tarafı):**
   - Otomatik test: aynı istek art arda iki kez geldi, stok bir kez düştü ve tek `StockDecreased` mesajı oluştu.
   - Elle: aynı istek **aynı anda** 20 kez gönderildi. Hepsi 200 ve aynı sonucu aldı, stok yalnızca 1 azaldı.
-  - Sipariş durumu 4., bildirim 5. adımda test edilecek.
+  - 4. adım, sipariş tarafı (elle): onaylanmış siparişe aynı `StockDecreased` üç kez, ardından bir `StockRejected` gönderildi. Durum `Confirmed` kaldı, tek `OrderCompleted` oluştu.
+  - Bildirim 5. adımda test edilecek.
 
 ### 4. Hatalı mesaj sistemi kilitleyebilir
 
@@ -47,7 +48,7 @@ Dağıtık bir sistemde mesajlaşma ve veri yönetiminin getirdiği zorluklar ve
 - **Sorun:** Sipariş alınır ama stok yetersiz çıkabilir. İki veritabanı bir süre farklı şey söyler.
 - **Neden:** Her servisin kendi veritabanı var.
 - **Çözüm:** Sipariş `Pending` başlıyor. Stok sonucu mesajla gelince `Confirmed` veya `Cancelled` oluyor. Anlık tutarlılık yerine kısa süre sonra oluşan tutarlılığı kabul ediyoruz.
-- **Test:** Bekliyor (4. adım). İki akış da uçtan uca çalıştırılacak.
+- **Test (4. adım, elle):** Stoklu sipariş yaklaşık 2,5 saniyede `Confirmed`, stoksuz sipariş `Cancelled` oldu. Gecikmenin çoğu, saniyede bir çalışan iki outbox yayıncısından geliyor.
 
 ### 6. Son ürünü aynı anda iki kişi almak isteyebilir
 
@@ -79,4 +80,7 @@ Dağıtık bir sistemde mesajlaşma ve veri yönetiminin getirdiği zorluklar ve
 - **Çözüm:** Araya `Integration.Worker` koyduk. Mesajı alıyor, ilgili servise HTTP POST atıyor, başarılı cevap gelince ack veriyor. Veritabanı ve iş mantığı yok. Böylece Stock.Api ve Notification.Api kuyruk dinlemeyen, sade birer HTTP servisi olarak kalıyor.
 - **Bedeli:** Fazladan bir uygulama ve bir ağ adımı. HTTP cevabı kaybolabileceği için servislerin idempotent olması şart (bkz. 3. madde).
 - **Alternatifi:** Stock.Api ve Notification.Api kuyruğu kendileri dinleyebilirdi. Daha az parça olurdu, ama case'in istediği HTTP adımı kalkardı.
-- **Test:** Bekliyor (4. adım). Stock.Api kapalıyken gelen mesajın kaybolmadığı görülecek.
+- **Test (4. adım, elle):**
+  - Stock.Api kapalıyken mesaj `stock.decrease.dead` kuyruğuna gitti, MessageId değişmedi. Servis açılınca mesaj shovel ile geri taşındı ve sipariş `Confirmed` oldu.
+  - Worker kapalıyken mesaj kuyrukta bekledi, açılınca işlendi.
+  - Worker HTTP isteği sürerken kapatıldı. Ack gitmediği için mesaj yeniden teslim edildi, stok bir kez düştü.

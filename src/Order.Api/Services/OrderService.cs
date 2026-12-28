@@ -42,4 +42,40 @@ public class OrderService(OrderRepository repository, ILogger<OrderService> logg
 
     public Task<Order?> GetAsync(Guid id, CancellationToken cancellationToken) =>
         repository.GetAsync(id, cancellationToken);
+
+    // Stok sonucu gelince siparişi sonuçlandırır.
+    public async Task CompleteAsync(
+        Guid orderId, OrderStatus status, string? cancelReason, Guid correlationId, CancellationToken cancellationToken)
+    {
+        // Durum değişikliği ve OrderCompleted mesajı ya birlikte kaydedilir ya hiç.
+        await using var transaction = await repository.BeginTransactionAsync(cancellationToken);
+
+        var completed = await repository.TryCompleteAsync(orderId, status, cancelReason, cancellationToken);
+
+        var order = await repository.GetAsync(orderId, cancellationToken)
+            ?? throw new InvalidOperationException($"Order {orderId} was not found.");
+
+        if (!completed)
+        {
+            // Aynı stok sonucu ikinci kez geldi. Yeni mesaj oluşturma.
+            logger.LogInformation("Sipariş zaten sonuçlanmış: {OrderId} {Status}", orderId, order.Status);
+            return;
+        }
+
+        var message = new OrderCompleted(
+            MessageId: Guid.CreateVersion7(),
+            CorrelationId: correlationId,
+            OccurredAt: DateTime.UtcNow,
+            OrderId: orderId,
+            Status: status.ToString(),
+            Reason: cancelReason,
+            CustomerEmail: order.CustomerEmail,
+            CustomerPhone: order.CustomerPhone);
+
+        await repository.AddOutboxMessageAsync(
+            OutboxMessage.Create(message, RabbitMqTopology.OrderCompletedKey), cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+
+        logger.LogInformation("Sipariş sonuçlandı: {OrderId} {Status}", orderId, status);
+    }
 }

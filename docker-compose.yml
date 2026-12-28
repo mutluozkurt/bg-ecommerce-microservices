@@ -95,6 +95,8 @@ services:
       args:
         PROJECT: Integration.Worker
     environment:
+      Services__StockApi: http://stock-api:8080
+      RabbitMq__HostName: rabbitmq
       Seq__Url: http://seq
 
 volumes:

@@ -20,6 +20,7 @@ builder.Services.AddScoped<OrderService>();
 
 builder.Services.AddSingleton<RabbitMqConnection>();
 builder.Services.AddHostedService<OutboxPublisher>();
+builder.Services.AddHostedService<StockResultConsumer>();
 
 var app = builder.Build();
 

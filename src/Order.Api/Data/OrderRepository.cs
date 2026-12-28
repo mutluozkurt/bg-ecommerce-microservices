@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using OrderApi.Data.Entities;
 
 namespace OrderApi.Data;
@@ -18,4 +19,27 @@ public class OrderRepository(OrderDbContext db)
             .AsNoTracking()
             .Include(o => o.Items)
             .FirstOrDefaultAsync(o => o.Id == id, cancellationToken);
+
+    public Task<IDbContextTransaction> BeginTransactionAsync(CancellationToken cancellationToken) =>
+        db.Database.BeginTransactionAsync(cancellationToken);
+
+    // Durum yalnızca Pending ise değişir. Sipariş zaten sonuçlandıysa false döner.
+    public async Task<bool> TryCompleteAsync(
+        Guid id, OrderStatus status, string? cancelReason, CancellationToken cancellationToken)
+    {
+        var updatedRows = await db.Orders
+            .Where(o => o.Id == id && o.Status == OrderStatus.Pending)
+            .ExecuteUpdateAsync(update => update
+                .SetProperty(o => o.Status, status)
+                .SetProperty(o => o.CancelReason, cancelReason)
+                .SetProperty(o => o.UpdatedAt, DateTime.UtcNow), cancellationToken);
+
+        return updatedRows == 1;
+    }
+
+    public async Task AddOutboxMessageAsync(OutboxMessage message, CancellationToken cancellationToken)
+    {
+        db.OutboxMessages.Add(message);
+        await db.SaveChangesAsync(cancellationToken);
+    }
 }

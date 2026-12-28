@@ -2,7 +2,7 @@
 
 Sipariş alan, stoğu düşen ve müşteriye bildirim gönderen üç mikroservis. Servisler RabbitMQ ile haberleşir, her birinin kendi PostgreSQL veritabanı vardır.
 
-> **Durum:** Bu doküman hedef tasarımı anlatır. Order.Api (sipariş alma, outbox) ve Stock.Api (stok düşürme, outbox) ayrı ayrı çalışıyor. İkisini bağlayan Worker 4. adımda, akışın kalanı 5. ve 6. adımlarda yazılacak.
+> **Durum:** Bu doküman hedef tasarımı anlatır. Sipariş alma, stok düşürme ve siparişin sonuçlanması baştan sona çalışıyor. Bildirim 5. adımda, beklemeli tekrar 6. adımda yazılacak; o zamana kadar hatalı mesaj doğrudan `.dead` kuyruğuna gidiyor.
 
 ## 1. Genel mimari
 
