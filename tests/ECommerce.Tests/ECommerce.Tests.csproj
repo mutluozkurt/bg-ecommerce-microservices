@@ -16,6 +16,8 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\src\Notification.Api\Notification.Api.csproj" />
+    <ProjectReference Include="..\..\src\Order.Api\Order.Api.csproj" />
     <ProjectReference Include="..\..\src\Stock.Api\Stock.Api.csproj" />
   </ItemGroup>
 

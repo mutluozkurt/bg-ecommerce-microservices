@@ -88,6 +88,9 @@ dotnet test
 - Aynı istek iki kez gelirse stok bir kez düşer.
 - Son ürünü aynı anda iki sipariş alamaz.
 - Çok ürünlü siparişte biri yetersizse hiçbiri düşmez, `StockRejected` yine de oluşur.
+- Aynı stok sonucu iki kez gelirse sipariş bir kez tamamlanır.
+- Aynı bildirim isteği iki kez gelirse her bildirim bir kez gider.
+- SMS hata verirse tekrar denemede yalnızca SMS gider.
 
 **Yük testi.** 50 stoklu ürüne aynı anda 100 sipariş verir. Tam 50 `Confirmed`, 50 `Cancelled` ve kalan stok 0 olmazsa başarısız olur:
 

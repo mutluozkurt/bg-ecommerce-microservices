@@ -34,6 +34,7 @@ Dağıtık bir sistemde mesajlaşma ve veri yönetiminin getirdiği zorluklar ve
   - 4. adım, sipariş tarafı (elle): onaylanmış siparişe aynı `StockDecreased` üç kez, ardından bir `StockRejected` gönderildi. Durum `Confirmed` kaldı, tek `OrderCompleted` oluştu.
   - 6. adım, kaybolan cevap (elle): araya koyduğumuz sahte sunucu stoğu düşürtüp Worker'a 500 döndü. Stock.Api iki kez çağrıldı, stok bir kez düştü, sipariş `Confirmed` oldu.
   - 5. adım, bildirim tarafı (elle): aynı istek aynı anda 20 kez gönderildi. Bir e-posta ve bir SMS gitti.
+  - Sonradan otomatik test eklendi: aynı stok sonucu iki kez işlenince tek `OrderCompleted` oluşuyor, aynı bildirim isteği iki kez gelince her bildirim bir kez gidiyor.
 
 ### 4. Hatalı mesaj sistemi kilitleyebilir
 
@@ -51,7 +52,7 @@ Dağıtık bir sistemde mesajlaşma ve veri yönetiminin getirdiği zorluklar ve
 - **Neden:** Tek mesaj iki ayrı gönderim başlatıyor. Gönderilen e-posta geri alınamaz.
 - **Çözüm:** Her kanal kendi transaction'ında: önce kayıt eklenir, sonra gönderilir, en son commit edilir. Gönderim başarısızsa kayıt da geri alınır. Tekrarda kaydı olan kanal atlanır.
 - **Kalan risk:** Gönderimden sonra, commit'ten önce çökülürse o bildirim ikinci kez gidebilir.
-- **Test (5. adım, elle):** SMS gönderimini geçici olarak bozduk. Yalnızca e-posta kaydedildi ve istek 500 döndü. Düzeltip tekrar gönderince e-posta atlandı, yalnızca SMS gitti.
+- **Test (5. adım, elle):** SMS gönderimini geçici olarak bozduk. Yalnızca e-posta kaydedildi ve istek 500 döndü. Düzeltip tekrar gönderince e-posta atlandı, yalnızca SMS gitti. Bu senaryonun otomatik testi de sonradan eklendi.
 
 ## Veri yönetimi (PostgreSQL)
 
