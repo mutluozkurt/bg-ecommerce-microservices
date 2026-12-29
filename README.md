@@ -25,6 +25,8 @@ docker compose up --build -d
 
 Tablolar ve örnek ürünler açılışta kendiliğinden oluşur.
 
+İlk açılışta her API'nin logunda bir kez `__EFMigrationsHistory` ile ilgili `ERR` satırı görünür. EF Core, henüz oluşmamış migration tablosunu aradığı için yazılır ve zararsızdır.
+
 | Adres | Ne var |
 |---|---|
 | http://localhost:5010 | Sipariş ekranı |
