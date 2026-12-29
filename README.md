@@ -1,6 +1,10 @@
-# E-Ticaret Mikroservisleri
+# E-Ticaret Sipariş Sistemi
 
-Sipariş alan, stoğu düşen ve müşteriye bildirim gönderen üç mikroservis. Servisler RabbitMQ ile haberleşir, her birinin kendi PostgreSQL veritabanı vardır.
+Bu proje, bir e-ticaret platformunun sipariş sürecini mikroservis mimarisiyle ele alan bir case çalışmasıdır.
+
+Müşteri sipariş verdiğinde sipariş hemen kabul edilir. Stok arka planda kontrol edilir, sipariş onaylanır veya iptal edilir ve müşteriye e-posta ile SMS bildirimi gönderilir.
+
+Sipariş, stok ve bildirim ayrı servislerdir. RabbitMQ üzerinden haberleşirler ve her birinin kendi PostgreSQL veritabanı vardır. Akışı kolayca denemek için basit bir React ekranı da bulunur.
 
 **Teknolojiler:** .NET 10, minimal API, EF Core 10, PostgreSQL, RabbitMQ, Serilog + Seq, xUnit, Docker Compose; demo ekranı için React ve TypeScript
 
@@ -35,6 +39,8 @@ Tablolar ve örnek ürünler açılışta kendiliğinden oluşur.
 | http://localhost:5003 | Notification.Api |
 | http://localhost:15672 | RabbitMQ paneli (admin / admin) |
 | http://localhost:5341 | Seq, loglar |
+
+Integration.Worker'ın adresi yoktur; istek almaz, kuyrukları dinler.
 
 PostgreSQL dışarıya 5433 portundan açılır (postgres / postgres). Bu parolalar yalnızca yerel geliştirme içindir.
 
@@ -110,7 +116,7 @@ RabbitMQ'nun kapanması, servisin çökmesi gibi arıza senaryoları elle denend
 |---|---|---|
 | Kuyruk ile servis arasında Worker | Case, stok ve bildirimin HTTP isteğiyle tetiklenmesini istiyor | Fazladan bir uygulama. HTTP şartı olmasaydı servisler kuyruğu kendileri dinlerdi |
 | Choreography saga | Üç adım için merkezi yönetici gereksiz | Adım sayısı artarsa akışı izlemek zorlaşır, orchestration düşünülür |
-| Transactional outbox | Veri kaydedilip mesajın yayınlanmaması önlenir | Yayın yaklaşık 1 saniye gecikir |
+| Transactional outbox | Veri kaydedilip mesajın yayınlanmaması önlenir | Yayın en fazla yaklaşık 1 saniye gecikir |
 | Koşullu tek `UPDATE` ile stok düşme | Son ürünü iki kişi alamaz, kilit süresi kısa | `SELECT FOR UPDATE`: iki sorgu, daha uzun kilit |
 | Yetersiz stokta 200 dönmek | Hata değil iş sonucudur, tekrar denenmemeli | 4xx dönseydi Worker bunu kalıcı hata sanardı |
 | Hem HTTP'de hem kuyrukta tekrar | HTTP anlık hatayı, kuyruk yaklaşık 1 dakikalık kesintiyi karşılar | En fazla 6 istek |

@@ -15,6 +15,7 @@ Dağıtık bir sistemde mesajlaşma ve veri yönetiminin getirdiği zorluklar ve
   - RabbitMQ kapalıyken siparişler 202 aldı ve mesajlar outbox'ta bekledi. RabbitMQ açılınca hepsi kendiliğinden yayınlandı.
   - Mesaj yayınlandıktan sonra, `SentAt` commit edilmeden uygulamayı kapattık. Açılınca mesaj **aynı MessageId ile** ikinci kez yayınlandı. Outbox tekrarı engellemez, bu yüzden tüketiciler idempotent olmalı (3. madde).
   - İki yayıncı kopyası 300 mesajı 140 + 160 olarak paylaştı, ikisinin de yayınladığı mesaj olmadı (`FOR UPDATE SKIP LOCKED`).
+  - Siparişler gelmeye devam ederken RabbitMQ'yu kapattık. 30 siparişin tamamı kabul edildi. RabbitMQ açılınca servisleri yeniden başlatmadan hepsi yaklaşık 10 saniyede sonuçlandı ve stok tam 30 düştü.
 
 ### 2. RabbitMQ'nun onayı mesajın kuyruğa girdiğini göstermez
 
