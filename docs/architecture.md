@@ -8,33 +8,42 @@ Sipariş alan, stoğu düşen ve müşteriye bildirim gönderen üç mikroservis
 
 ## 1. Genel mimari
 
+![Genel mimari](images/1-genel-mimari.png)
+
+<details>
+<summary>Mermaid kodu</summary>
+
 ```mermaid
 flowchart LR
-    Client([İstemci]) -->|POST /orders| Order[Order.Api]
+    Client([İstemci]) -->|"(1) POST /orders"| Order[Order.Api]
 
     subgraph MQ[RabbitMQ]
         EX{{ecommerce.events<br/>topic exchange}}
         Q1[[stock.decrease]]
         Q2[[order.stock-result]]
         Q3[[notification.send]]
-        EX -->|order.created| Q1
-        EX -->|stock.decreased<br/>stock.rejected| Q2
-        EX -->|order.completed| Q3
+        EX -->|"(3) order.created"| Q1
+        EX -->|"(7) stock.decreased<br/>veya stock.rejected"| Q2
+        EX -->|"(10) order.completed"| Q3
     end
 
-    Order -->|OrderCreated<br/>OrderCompleted| EX
-    Stock -->|StockDecreased<br/>StockRejected| EX
+    Order -->|"(2) OrderCreated<br/>(9) OrderCompleted"| EX
+    Stock -->|"(6) StockDecreased<br/>veya StockRejected"| EX
 
-    Q1 --> Worker[Integration.Worker]
-    Q3 --> Worker
-    Q2 --> Order
-    Worker -->|HTTP POST /stock/decrease| Stock[Stock.Api]
-    Worker -->|HTTP POST /notifications| Notification[Notification.Api]
+    Q1 -->|"(4)"| Worker[Integration.Worker]
+    Q3 -->|"(11)"| Worker
+    Q2 -->|"(8)"| Order
+    Worker -->|"(5) HTTP POST /stock/decrease"| Stock[Stock.Api]
+    Worker -->|"(12) HTTP POST /notifications"| Notification[Notification.Api]
 
     Order --- ODB[(order_db)]
     Stock --- SDB[(stock_db)]
     Notification --- NDB[(notification_db)]
 ```
+
+</details>
+
+Oklardaki numaralar bir siparişin izlediği sırayı gösterir.
 
 - **Mesajlar kuyruğa doğrudan yazılmaz.** Servis mesajı `ecommerce.events` exchange'ine bir routing key ile gönderir (örneğin `order.created`). Exchange, bu anahtara bağlı kuyruğa dağıtır. Gönderen servis kuyruğu ve dinleyeni bilmez. Çizimde exchange'ten çıkan okların üzerinde routing key'ler yazar.
 - **Integration.Worker** kuyruktan mesajı alır ve ilgili servise HTTP isteği atar. Veritabanı ve iş mantığı yoktur. Case, stok ve bildirimin kuyruk üzerinden HTTP isteğiyle tetiklenmesini istediği için vardır.
@@ -42,6 +51,11 @@ flowchart LR
 - Dört uygulamanın logları Seq'te toplanır ve correlation id ile filtrelenir.
 
 ## 2. Başarılı sipariş
+
+![Başarılı sipariş akışı](images/2-basarili-siparis.png)
+
+<details>
+<summary>Mermaid kodu</summary>
 
 ```mermaid
 sequenceDiagram
@@ -73,11 +87,18 @@ sequenceDiagram
     W-->>R: ack
 ```
 
+</details>
+
 Çizimi sade tutmak için exchange ayrı gösterilmedi: "RabbitMQ" sütunu exchange ve kuyrukların tamamıdır. Mesaj önce exchange'e gider, sonra kuyruktan tüketilir.
 
 **Sıralama notu:** Çizim olası bir akışı gösterir. Kesin olan, mesajın commit'ten sonra yayınlanmasıdır. Outbox yayıncısı ayrı çalıştığı için `OrderCreated` 202 cevabından, `StockDecreased` da Worker'a dönen 200'den önce yayınlanabilir. Bu sorun çıkarmaz: Order.Api stok sonucunu HTTP cevabından değil, mesajdan öğrenir.
 
 ## 3. Stok yetersiz
+
+![Stok yetersiz akışı](images/3-stok-yetersiz.png)
+
+<details>
+<summary>Mermaid kodu</summary>
 
 ```mermaid
 sequenceDiagram
@@ -107,9 +128,16 @@ sequenceDiagram
     W-->>R: ack
 ```
 
+</details>
+
 Yetersiz stok bir hata değil, iş sonucudur. Bu yüzden 200 döner ve tekrar denenmez.
 
 ## 4. Sipariş durumları
+
+![Sipariş durumları](images/4-siparis-durumlari.png)
+
+<details>
+<summary>Mermaid kodu</summary>
 
 ```mermaid
 stateDiagram-v2
@@ -119,6 +147,8 @@ stateDiagram-v2
     Confirmed --> [*]
     Cancelled --> [*]
 ```
+
+</details>
 
 Durum yalnızca `Pending` iken değişir. Aynı stok sonucu ikinci kez gelirse hiçbir satır güncellenmez ve yeni `OrderCompleted` oluşmaz.
 
@@ -192,6 +222,11 @@ Confirm, mesajın işlendiğini göstermez. Kuyruğa yönlendirilemeyen mesaj `m
 
 ### Tekrar deneme ve dead-letter akışı
 
+![Tekrar deneme ve dead-letter akışı](images/5-retry-ve-dead-letter.png)
+
+<details>
+<summary>Mermaid kodu</summary>
+
 ```mermaid
 flowchart LR
     Main[[stock.decrease]] --> Consumer[Worker mesajı işler]
@@ -201,6 +236,8 @@ flowchart LR
     Consumer -->|Kalıcı hata veya<br/>tekrar hakkı bitti| Dead[[stock.decrease.dead]]
     Dead -.->|Sorun giderilince<br/>elle geri taşınır| Main
 ```
+
+</details>
 
 Diğer iki kuyruk (`order.stock-result`, `notification.send`) da aynı şekilde çalışır.
 
